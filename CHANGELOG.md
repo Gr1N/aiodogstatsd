@@ -1,6 +1,6 @@
 # Changelog for aiodogstatsd
 
-## 0.17.0 (20XX-XX-XX)
+## 0.17.0 (2026-12-31)
 
 - **Security:** Fixed metrics injection. Special characters in names, tags and values of metrics are replaced with `_`, before that anyone who is able to send HTTP requests to a service with `AIOHTTP` or `Starlette` middleware was able to send arbitrary metrics, #37 by @r3vpwnx
 - **Breaking Change:** Dropped Python 3.7.*, 3.8.* and 3.9.* support
