@@ -5,6 +5,7 @@ from http import HTTPStatus
 import aiohttp
 import pytest
 from aiohttp import web
+from aiohttp.test_utils import make_mocked_request
 from yarl import URL
 
 from aiodogstatsd.contrib import aiohttp as aiodogstatsd
@@ -28,7 +29,7 @@ def current_task():
 
 
 @pytest.fixture(autouse=True)
-async def aiohttp_server(unused_tcp_port, unused_udp_port):
+async def aiohttp_server(unused_tcp_port, unused_udp_port, tmp_path):
     async def handler_hello(request):
         return web.json_response({"hello": "aiodogstatsd"})
 
@@ -58,6 +59,7 @@ async def aiohttp_server(unused_tcp_port, unused_udp_port):
             web.post("/bad_request", handler_bad_request),
             web.get("/internal_server_error", handler_internal_server_error),
             web.get("/unauthorized", handler_unauthorized),
+            web.static("/static", tmp_path),
         ]
     )
 
@@ -113,6 +115,37 @@ class TestAIOHTTP:
             b"http_request_duration:1000|ms"
             b"|#whoami:batman,method:GET,path:/hello/{name},status:200"
         ]
+
+    async def test_static_route(self, aiohttp_server_url, statsd_server, wait_for):
+        udp_server, collected = statsd_server
+
+        # Path controlled by a client must not be sent, #37
+        url = URL(
+            f"{aiohttp_server_url}/static/x%0Ainjected.metric:1337|c|%23source:evil",
+            encoded=True,
+        )
+
+        async with udp_server:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url) as resp:
+                    assert resp.status == HTTPStatus.NOT_FOUND
+
+            await wait_for(collected)
+
+        # AIOHTTP looks for a file after middlewares, that's why status is 200
+        assert collected == [
+            b"http_request_duration:1000|ms"
+            b"|#whoami:batman,method:GET,path:/static,status:200"
+        ]
+
+    async def test_static_route_root(self, tmp_path):
+        app = web.Application()
+        app.router.add_static("/", tmp_path)
+
+        request = make_mocked_request("GET", "/file.txt")
+        request._match_info = await app.router.resolve(request)
+
+        assert aiodogstatsd._derive_request_path(request) == "/"
 
     async def test_bad_request(self, aiohttp_server_url, statsd_server, wait_for):
         udp_server, collected = statsd_server
