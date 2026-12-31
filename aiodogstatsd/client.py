@@ -105,6 +105,9 @@ class Client:
         self._state = typedefs.CState.CONNECTED
 
     async def close(self) -> None:
+        if self.disconnected:
+            return
+
         self._state = typedefs.CState.CLOSING
 
         try:
@@ -245,8 +248,9 @@ class Client:
         if self.closing or self.disconnected:
             return
 
-        sample_rate = sample_rate or self._sample_rate
-        if sample_rate != 1 and random() > sample_rate:
+        if sample_rate is None:
+            sample_rate = self._sample_rate
+        if sample_rate != 1 and random() >= sample_rate:
             return
 
         # Resolve full tags list

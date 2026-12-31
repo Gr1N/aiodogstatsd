@@ -120,6 +120,18 @@ class TestClient:
         statsd_client_samplerate.increment("test_sample_rate_4")
         mocked_queue.put_nowait.assert_not_called()
 
+    async def test_zero_sample_rate(self, mocker, statsd_client):
+        mocked_queue = mocker.patch.object(statsd_client, "_pending_queue")
+
+        mocker.patch("aiodogstatsd.client.random", return_value=0.0)
+        statsd_client.increment("test_zero_sample_rate", sample_rate=0)
+        mocked_queue.put_nowait.assert_not_called()
+
+    async def test_close_not_connected(self):
+        statsd_client = aiodogstatsd.Client()
+        await statsd_client.close()
+        assert statsd_client.disconnected
+
     async def test_message_send_on_close(self, mocker):
         statsd_client = aiodogstatsd.Client()
         await statsd_client.connect()
