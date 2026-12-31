@@ -1,8 +1,10 @@
 import asyncio
+import inspect
 from asyncio.transports import DatagramTransport
-from contextlib import contextmanager
+from contextlib import ContextDecorator
+from functools import wraps
 from random import random
-from typing import Any, Awaitable, Iterator, Optional, TypeVar
+from typing import Any, Awaitable, Callable, Optional, TypeVar
 
 from aiodogstatsd import protocol, typedefs
 from aiodogstatsd.compat import get_event_loop
@@ -10,6 +12,7 @@ from aiodogstatsd.compat import get_event_loop
 __all__ = ("Client",)
 
 _T = TypeVar("_T")
+_TFunc = TypeVar("_TFunc", bound=Callable[..., Any])
 
 
 class Client:
@@ -265,7 +268,6 @@ class Client:
         except asyncio.QueueFull:
             pass
 
-    @contextmanager
     def timeit(
         self,
         name: typedefs.MName,
@@ -273,19 +275,14 @@ class Client:
         tags: Optional[typedefs.MTags] = None,
         sample_rate: Optional[typedefs.MSampleRate] = None,
         threshold_ms: Optional[typedefs.MValue] = None,
-    ) -> Iterator[None]:
+    ) -> "TimeIt":
         """
-        Context manager for easily timing methods.
+        Context manager for easily timing methods, also can be used as a decorator for
+        functions and coroutine functions.
         """
-        loop = get_event_loop()
-        started_at = loop.time()
-
-        try:
-            yield
-        finally:
-            value = (loop.time() - started_at) * 1000
-            if not threshold_ms or value > threshold_ms:
-                self.timing(name, value=int(value), tags=tags, sample_rate=sample_rate)
+        return TimeIt(
+            self, name, tags=tags, sample_rate=sample_rate, threshold_ms=threshold_ms
+        )
 
     def timeit_task(
         self,
@@ -307,11 +304,66 @@ class Client:
             duration = (loop.time() - started_at) * 1000
             if threshold_ms and duration < threshold_ms:
                 return
-            self.timing(name, value=int(duration), tags=tags, sample_rate=sample_rate)
+            self.timing(name, value=duration, tags=tags, sample_rate=sample_rate)
 
         task = loop.create_task(coro)
         task.add_done_callback(_callback)
         return task
+
+
+class TimeIt(ContextDecorator):
+    def __init__(
+        self,
+        client: Client,
+        name: typedefs.MName,
+        *,
+        tags: Optional[typedefs.MTags],
+        sample_rate: Optional[typedefs.MSampleRate],
+        threshold_ms: Optional[typedefs.MValue],
+    ) -> None:
+        self._client = client
+        self._name = name
+        self._tags = tags
+        self._sample_rate = sample_rate
+        self._threshold_ms = threshold_ms
+
+        self._loop: asyncio.AbstractEventLoop
+        self._started_at: float
+
+    def __enter__(self) -> None:
+        self._loop = get_event_loop()
+        self._started_at = self._loop.time()
+
+    def __exit__(self, *_exc: Any) -> None:
+        value = (self._loop.time() - self._started_at) * 1000
+        if not self._threshold_ms or value > self._threshold_ms:
+            self._client.timing(
+                self._name, value=value, tags=self._tags, sample_rate=self._sample_rate
+            )
+
+    def __call__(self, func: _TFunc) -> _TFunc:
+        # Before Python 3.15 `ContextDecorator` measures only the time needed to create a
+        # coroutine, but not the time needed to execute it.
+        if not inspect.iscoroutinefunction(func):
+            return super().__call__(func)
+
+        @wraps(func)
+        async def wrapper(*args: Any, **kwargs: Any) -> Any:
+            with self._recreate_cm():
+                return await func(*args, **kwargs)
+
+        return wrapper  # type: ignore[return-value]
+
+    def _recreate_cm(self) -> "TimeIt":
+        # Used by `ContextDecorator`. State can't be shared between calls because
+        # decorated function can be called concurrently.
+        return TimeIt(
+            self._client,
+            self._name,
+            tags=self._tags,
+            sample_rate=self._sample_rate,
+            threshold_ms=self._threshold_ms,
+        )
 
 
 class DatagramProtocol(asyncio.DatagramProtocol):

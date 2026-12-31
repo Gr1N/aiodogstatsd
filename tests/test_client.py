@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 import pytest
 
@@ -175,7 +176,48 @@ class TestClient:
                 loop.return_value.time.return_value = 2.0
 
             await wait_for(collected)
-        assert collected == [b"test_timer:1000|ms|#whoami:batman,and:robin"]
+        assert collected == [b"test_timer:1000.0|ms|#whoami:batman,and:robin"]
+
+    async def test_timeit_submillisecond(self, statsd_client, mocker):
+        mocked_queue = mocker.patch.object(statsd_client, "_pending_queue")
+
+        loop = mocker.patch("aiodogstatsd.client.get_event_loop")
+        loop.return_value.time.side_effect = [0, 0.0005]
+        with statsd_client.timeit("test_timer"):
+            pass
+
+        mocked_queue.put_nowait.assert_called_once_with(
+            b"test_timer:0.5|ms|#whoami:batman"
+        )
+
+    async def test_timeit_decorator(self, statsd_client, mocker):
+        timing = mocker.patch.object(aiodogstatsd.Client, "timing")
+
+        @statsd_client.timeit("test_timer_sync", tags={"and": "robin"})
+        def sync_function(value):
+            time.sleep(0.02)
+            return value
+
+        @statsd_client.timeit("test_timer_async", sample_rate=0.5)
+        async def async_function(value):
+            await asyncio.sleep(value)
+            return value
+
+        assert sync_function(42) == 42
+        # Concurrent calls must not affect each other
+        assert await asyncio.gather(async_function(0.02), async_function(0.1)) == [
+            0.02,
+            0.1,
+        ]
+
+        first, second, third = timing.call_args_list
+        assert first.args == ("test_timer_sync",)
+        assert first.kwargs["tags"] == {"and": "robin"}
+        assert first.kwargs["value"] >= 19
+        assert second.args == third.args == ("test_timer_async",)
+        assert second.kwargs["sample_rate"] == third.kwargs["sample_rate"] == 0.5
+        assert 19 <= second.kwargs["value"] < third.kwargs["value"]
+        assert third.kwargs["value"] >= 99
 
     async def test_timeit_task(self, statsd_client, statsd_server, wait_for, mocker):
         udp_server, collected = statsd_server
@@ -204,4 +246,4 @@ class TestClient:
             await task
 
             await wait_for(collected)
-        assert collected == [b"test_timer:1000|ms|#whoami:batman,and:robin"]
+        assert collected == [b"test_timer:1000.0|ms|#whoami:batman,and:robin"]
