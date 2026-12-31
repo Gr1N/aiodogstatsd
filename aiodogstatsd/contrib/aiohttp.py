@@ -1,3 +1,4 @@
+import asyncio
 from http import HTTPStatus
 from typing import AsyncIterator, Awaitable, Callable, Optional, Protocol, cast
 
@@ -17,6 +18,10 @@ __all__ = (
 
 DEFAULT_CLIENT_APP_KEY = "statsd"
 DEAFULT_REQUEST_DURATION_METRIC_NAME = "http_request_duration"
+
+# There is no standard status code for a request cancelled by a client, and nobody will
+# receive it, so use the one that was introduced by nginx.
+CLIENT_CLOSED_REQUEST_STATUS = 499
 
 
 _THandler = Callable[[web.Request], Awaitable[web.StreamResponse]]
@@ -62,6 +67,7 @@ def middleware_factory(
     request_duration_metric_name: str = DEAFULT_REQUEST_DURATION_METRIC_NAME,
     collect_not_allowed: bool = False,
     collect_not_found: bool = False,
+    collect_cancelled: bool = False,
 ) -> _TMiddleware:
     @web.middleware
     async def middleware(
@@ -75,6 +81,7 @@ def middleware_factory(
         # `web.HTTPException`. And also we will override response status in case of any
         # successful handler execution.
         response_status = cast(int, HTTPStatus.INTERNAL_SERVER_ERROR.value)
+        cancelled = False
 
         try:
             response = await handler(request)
@@ -82,12 +89,18 @@ def middleware_factory(
         except web.HTTPException as e:
             response_status = e.status
             raise e
+        except asyncio.CancelledError:
+            response_status = CLIENT_CLOSED_REQUEST_STATUS
+            cancelled = True
+            raise
         finally:
-            if _proceed_collecting(  # pragma: no branch
+            if (  # pragma: no branch
+                not cancelled or collect_cancelled
+            ) and _proceed_collecting(
                 request, response_status, collect_not_allowed, collect_not_found
             ):
                 request_duration = (loop.time() - request_started_at) * 1000
-                request.app[client_app_key].timing(  # pragma: no branch
+                request.app[client_app_key].timing(
                     request_duration_metric_name,
                     value=request_duration,
                     tags={

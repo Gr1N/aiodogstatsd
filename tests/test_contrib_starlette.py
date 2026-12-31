@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 
@@ -278,6 +279,42 @@ class TestStarlette:
             await wait_for(collected)
 
         assert collected == []
+
+    @pytest.mark.parametrize(
+        "collect_cancelled, expected",
+        ((False, []), (True, [{"method": "GET", "path": "/slow", "status": 499}])),
+    )
+    async def test_cancelled(self, mocker, collect_cancelled, expected):
+        started = asyncio.Event()
+
+        async def handler_slow(request):
+            started.set()
+            await asyncio.sleep(10)
+
+        client = mocker.Mock()
+        app = Starlette(
+            routes=[Route("/slow", handler_slow)],
+            middleware=[
+                Middleware(
+                    StatsDMiddleware, client=client, collect_cancelled=collect_cancelled
+                )
+            ],
+        )
+
+        scope = {
+            "type": "http",
+            "method": "GET",
+            "path": "/slow",
+            "query_string": b"",
+            "headers": [],
+        }
+        request = asyncio.ensure_future(app(scope, asyncio.Event().wait, mocker.Mock()))
+        await started.wait()
+        request.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await request
+
+        assert [c.kwargs["tags"] for c in client.timing.call_args_list] == expected
 
 
 class TestFastAPI:

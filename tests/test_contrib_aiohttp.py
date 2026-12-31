@@ -1,5 +1,6 @@
 import asyncio
 import sys
+from contextlib import suppress
 from http import HTTPStatus
 
 import aiohttp
@@ -8,6 +9,7 @@ from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
 from yarl import URL
 
+from aiodogstatsd import protocol, typedefs
 from aiodogstatsd.contrib import aiohttp as aiodogstatsd
 
 pytestmark = pytest.mark.asyncio
@@ -118,6 +120,62 @@ class TestAIOHTTP:
             b"http_request_duration:1000|ms"
             b"|#whoami:batman,method:GET,path:/hello/{name},status:200"
         ]
+
+    @pytest.mark.parametrize(
+        "collect_cancelled, expected",
+        (
+            (False, []),
+            (
+                True,
+                [b"http_request_duration:1000|ms|#method:GET,path:/slow,status:499"],
+            ),
+        ),
+    )
+    async def test_cancelled(self, collect_cancelled, expected):
+        started = asyncio.Event()
+
+        async def handler_slow(request):
+            started.set()
+            await asyncio.sleep(10)
+
+        collected = []
+
+        class FakeClient:
+            def timing(self, name, *, value, tags):
+                collected.append(
+                    protocol.build(
+                        name=name,
+                        namespace=None,
+                        value=value,
+                        type_=typedefs.MType.TIMING,
+                        tags=tags,
+                        sample_rate=1,
+                    )
+                )
+
+        app = web.Application(
+            middlewares=[
+                aiodogstatsd.middleware_factory(collect_cancelled=collect_cancelled)
+            ]
+        )
+        app[aiodogstatsd.DEFAULT_CLIENT_APP_KEY] = FakeClient()
+        app.router.add_get("/slow", handler_slow)
+
+        runner = web.AppRunner(app, handler_cancellation=True)
+        await runner.setup()
+        await web.TCPSite(runner, host="127.0.0.1", port=0).start()
+        host, port = runner.addresses[0]
+
+        # Client closes the connection without waiting for a response
+        async with aiohttp.ClientSession() as session:
+            request = asyncio.ensure_future(session.get(f"http://{host}:{port}/slow"))
+            await started.wait()
+            request.cancel()
+            with suppress(asyncio.CancelledError):
+                await request
+
+        await runner.cleanup()
+        assert collected == expected
 
     async def test_static_route(self, aiohttp_server_url, statsd_server, wait_for):
         udp_server, collected = statsd_server

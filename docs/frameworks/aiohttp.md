@@ -36,4 +36,5 @@ Optionally you can provide additional configuration to the middleware factory:
 - `client_app_key` — a key to lookup `aiodogstatsd.Client` in application context (default: `statsd`);
 - `request_duration_metric_name` — name of request duration metric  (default: `http_request_duration`);
 - `collect_not_allowed` — collect or not `405 Method Not Allowed` responses;
-- `collect_not_found` — collect or not `404 Not Found` responses.
+- `collect_not_found` — collect or not `404 Not Found` responses;
+- `collect_cancelled` — collect or not requests cancelled before a response was sent, e.g. because a client closed the connection. Such requests are collected with `499` status.
