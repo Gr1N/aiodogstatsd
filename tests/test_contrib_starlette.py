@@ -47,7 +47,10 @@ def starlette_application(unused_udp_port, tmp_path):
         raise HTTPException(HTTPStatus.UNAUTHORIZED)
 
     client = aiodogstatsd.Client(
-        host="0.0.0.0", port=unused_udp_port, constant_tags={"whoami": "batman"}
+        host="0.0.0.0",
+        port=unused_udp_port,
+        constant_tags={"whoami": "batman"},
+        read_timeout=0.05,
     )
 
     @asynccontextmanager
@@ -280,7 +283,9 @@ class TestStarlette:
 class TestFastAPI:
     @pytest.fixture
     def fastapi_application(self, unused_udp_port):
-        client = aiodogstatsd.Client(host="0.0.0.0", port=unused_udp_port)
+        client = aiodogstatsd.Client(
+            host="0.0.0.0", port=unused_udp_port, read_timeout=0.05
+        )
 
         @asynccontextmanager
         async def lifespan(app):
