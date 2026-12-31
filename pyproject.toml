@@ -75,6 +75,7 @@ starlette = { version = ">=0.13", optional = true }
 async-asgi-testclient = ">=1.4"
 black = ">=26.1"
 coverage = { version = ">=7.0", extras = ["toml"] }
+fastapi = ">=0.137.2"
 flake8 = ">=7.0"
 flake8-bugbear = ">=24.0"
 isort = ">=5.10"
