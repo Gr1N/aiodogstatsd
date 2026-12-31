@@ -1,12 +1,12 @@
 from http import HTTPStatus
 from typing import Awaitable, Callable, Optional, Tuple, cast
 
-from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Match as RouteMatch, Route, Router
+from starlette.types import ASGIApp
 
 from aiodogstatsd import Client
 from aiodogstatsd.compat import get_event_loop
@@ -30,7 +30,7 @@ class StatsDMiddleware(BaseHTTPMiddleware):
 
     def __init__(
         self,
-        app: Starlette,
+        app: ASGIApp,
         *,
         client: Client,
         request_duration_metric_name: str = DEAFULT_REQUEST_DURATION_METRIC_NAME,

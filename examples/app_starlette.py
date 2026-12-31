@@ -1,4 +1,6 @@
+from contextlib import asynccontextmanager
 from http import HTTPStatus
+from typing import AsyncIterator
 
 import uvicorn
 from starlette.applications import Starlette
@@ -33,6 +35,11 @@ def get_application() -> Starlette:
         host="0.0.0.0", port=9125, constant_tags={"whoami": "I am Batman!"}
     )
 
+    @asynccontextmanager
+    async def lifespan(app: Starlette) -> AsyncIterator[None]:
+        async with client:
+            yield
+
     app = Starlette(
         debug=True,
         routes=[
@@ -42,8 +49,7 @@ def get_application() -> Starlette:
             Route("/unauthorized", handler_unauthorized),
         ],
         middleware=[Middleware(StatsDMiddleware, client=client)],
-        on_startup=[client.connect],
-        on_shutdown=[client.close],
+        lifespan=lifespan,
     )
 
     return app

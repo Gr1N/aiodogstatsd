@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from http import HTTPStatus
 
 import pytest
@@ -35,6 +36,11 @@ def starlette_application(unused_udp_port):
         host="0.0.0.0", port=unused_udp_port, constant_tags={"whoami": "batman"}
     )
 
+    @asynccontextmanager
+    async def lifespan(app):
+        async with client:
+            yield
+
     return Starlette(
         debug=True,
         routes=[
@@ -45,8 +51,7 @@ def starlette_application(unused_udp_port):
             Route("/unauthorized", handler_unauthorized),
         ],
         middleware=[Middleware(StatsDMiddleware, client=client)],
-        on_startup=[client.connect],
-        on_shutdown=[client.close],
+        lifespan=lifespan,
     )
 
 
