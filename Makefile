@@ -46,9 +46,9 @@ lint: lint-black lint-flake8 lint-isort lint-mypy
 test:
 	@$(POETRY) run pytest --cov-report=term --cov-report=html --cov-report=xml --cov=aiodogstatsd -vv $(opts)
 
-.PHONY: publish
-publish:
-	@$(POETRY) publish --username=$(PYPI_USERNAME) --password=$(PYPI_PASSWORD) --build
+.PHONY: build
+build:
+	@$(POETRY) build
 
 .PHONY: docs-serve
 docs-serve:
