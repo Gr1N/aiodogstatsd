@@ -29,7 +29,8 @@ Optionally you can provide additional configuration to the cleanup context facto
 - `constant_tags` — optional tags dictionary to apply to all metrics;
 - `read_timeout` (default: `0.5`);
 - `close_timeout`;
-- `sample_rate` (default: `1`).
+- `sample_rate` (default: `1`);
+- `pending_queue_size` — maximum number of metrics waiting to be sent, new metrics are dropped when it's reached (default: `65536`).
 
 Optionally you can provide additional configuration to the middleware factory:
 
