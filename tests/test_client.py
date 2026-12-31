@@ -151,17 +151,18 @@ class TestClient:
 
         loop = mocker.patch("aiodogstatsd.client.get_event_loop")
         loop.return_value.time.return_value = 1.0
-        with statsd_client.timeit("test_timer", tags={"and": "robin"}):
-            loop.return_value.time.return_value = 2.0
-
-        # This shouldn't be logged.
-        loop.return_value.time.return_value = 1.0
-        with statsd_client.timeit(
-            "test_timer", tags={"and": "robin"}, threshold_ms=3000.0
-        ):
-            loop.return_value.time.return_value = 2.0
 
         async with udp_server:
+            with statsd_client.timeit("test_timer", tags={"and": "robin"}):
+                loop.return_value.time.return_value = 2.0
+
+            # This shouldn't be logged.
+            loop.return_value.time.return_value = 1.0
+            with statsd_client.timeit(
+                "test_timer", tags={"and": "robin"}, threshold_ms=3000.0
+            ):
+                loop.return_value.time.return_value = 2.0
+
             await wait_for(collected)
         assert collected == [b"test_timer:1000|ms|#whoami:batman,and:robin"]
 
@@ -174,22 +175,22 @@ class TestClient:
         loop = mocker.patch("aiodogstatsd.client.get_event_loop")
         loop.return_value.create_task = asyncio.get_event_loop().create_task
 
-        # Metric will be sent
-        loop.return_value.time.return_value = 1.0
-        task = statsd_client.timeit_task(
-            do_nothing(), "test_timer", tags={"and": "robin"}, threshold_ms=500
-        )
-        loop.return_value.time.return_value = 2.0
-        await task
-
-        # Metric wont be sent because of not meeting the threshold
-        loop.return_value.time.return_value = 1.0
-        task = statsd_client.timeit_task(
-            do_nothing(), "test_timer", tags={"and": "robin"}, threshold_ms=1100
-        )
-        loop.return_value.time.return_value = 2.0
-        await task
-
         async with udp_server:
+            # Metric will be sent
+            loop.return_value.time.return_value = 1.0
+            task = statsd_client.timeit_task(
+                do_nothing(), "test_timer", tags={"and": "robin"}, threshold_ms=500
+            )
+            loop.return_value.time.return_value = 2.0
+            await task
+
+            # Metric wont be sent because of not meeting the threshold
+            loop.return_value.time.return_value = 1.0
+            task = statsd_client.timeit_task(
+                do_nothing(), "test_timer", tags={"and": "robin"}, threshold_ms=1100
+            )
+            loop.return_value.time.return_value = 2.0
+            await task
+
             await wait_for(collected)
         assert collected == [b"test_timer:1000|ms|#whoami:batman,and:robin"]

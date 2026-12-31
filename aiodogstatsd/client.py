@@ -51,7 +51,7 @@ class Client:
         read_timeout: float = 0.5,
         close_timeout: Optional[float] = None,
         sample_rate: typedefs.MSampleRate = 1,
-        pending_queue_size: int = 2 ** 16,
+        pending_queue_size: int = 2**16,
     ) -> None:
         """
         Initialize a client object.

@@ -11,6 +11,8 @@ pip install aiodogstatsd[starlette]
 Then you can use code below as is to get initialized client and middleware:
 
 ```python
+from contextlib import asynccontextmanager
+
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 
@@ -20,10 +22,16 @@ from aiodogstatsd.contrib.starlette import StatsDMiddleware
 
 client = aiodogstatsd.Client()
 
+
+@asynccontextmanager
+async def lifespan(app):
+    async with client:
+        yield
+
+
 app = Starlette(
     middleware=[Middleware(StatsDMiddleware, client=client)],
-    on_startup=[client.connect],
-    on_shutdown=[client.close],
+    lifespan=lifespan,
 )
 ```
 

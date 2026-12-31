@@ -1,5 +1,5 @@
 from http import HTTPStatus
-from typing import AsyncIterator, Awaitable, Callable, Optional, cast
+from typing import AsyncIterator, Awaitable, Callable, Optional, Protocol, cast
 
 from aiohttp import web
 from aiohttp.web_urldispatcher import DynamicResource, MatchInfoError
@@ -20,7 +20,12 @@ DEAFULT_REQUEST_DURATION_METRIC_NAME = "http_request_duration"
 
 
 _THandler = Callable[[web.Request], Awaitable[web.StreamResponse]]
-_TMiddleware = Callable[[web.Request, _THandler], Awaitable[web.StreamResponse]]
+
+
+class _TMiddleware(Protocol):
+    def __call__(
+        self, request: web.Request, handler: _THandler
+    ) -> Awaitable[web.StreamResponse]: ...
 
 
 def cleanup_context_factory(

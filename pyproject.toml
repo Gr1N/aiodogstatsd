@@ -1,6 +1,6 @@
 [tool.black]
 line-length = 88
-target-version = ["py37", "py38", "py39", "py310"]
+target-version = ["py310", "py311", "py312", "py313", "py314", "py315"]
 include = '\.pyi?$'
 exclude = '''
 /(
@@ -66,27 +66,27 @@ classifiers = [
 ]
 
 [tool.poetry.dependencies]
-python = ">=3.7,<4.0"
+python = ">=3.10,<4.0"
 
 aiohttp = { version = ">=3.0", optional = true }
 starlette = { version = ">=0.13", optional = true }
 
-[tool.poetry.dev-dependencies]
+[tool.poetry.group.dev.dependencies]
 async-asgi-testclient = ">=1.4"
-black = { version = ">=21.12b0", allow-prereleases = true }
-coverage = { version = ">=6.2", extras = ["toml"] }
-flake8 = ">=4.0"
-flake8-bugbear = ">=21.11"
+black = ">=26.1"
+coverage = { version = ">=7.0", extras = ["toml"] }
+flake8 = ">=7.0"
+flake8-bugbear = ">=24.0"
 isort = ">=5.10"
-mkdocs-material = ">=8.1"
-mypy = ">=0.910"
-pytest = ">=6.2"
-pytest-asyncio = ">=0.16"
-pytest-cov = ">=3.0"
+mkdocs-material = ">=9.0"
+mypy = ">=1.0"
+pytest = ">=8.2"
+pytest-asyncio = ">=1.0"
+pytest-cov = ">=5.0"
 pytest-mock = ">=3.6"
 pytest-mockservers = ">=0.6"
 pytest-timeout = ">=2.0"
-uvicorn = ">=0.16"
+uvicorn = ">=0.30"
 yarl = ">=1.7"
 
 [tool.poetry.extras]

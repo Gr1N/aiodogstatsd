@@ -14,11 +14,10 @@ async def main():
     await client.connect()
 
     for _ in range(5000):
-        await client.timeit(do_something(), "task_finished")
+        await client.timeit_task(do_something(), "task_finished")
 
     await client.close()
 
 
 if __name__ == "__main__":
-    loop = asyncio.get_event_loop()
-    loop.run_until_complete(main())
+    asyncio.run(main())
