@@ -11,13 +11,16 @@ from aiodogstatsd.compat import get_event_loop
 __all__ = (
     "DEFAULT_CLIENT_APP_KEY",
     "DEAFULT_REQUEST_DURATION_METRIC_NAME",
+    "DEFAULT_REQUEST_DURATION_METRIC_NAME",
     "cleanup_context_factory",
     "middleware_factory",
 )
 
 
 DEFAULT_CLIENT_APP_KEY = "statsd"
-DEAFULT_REQUEST_DURATION_METRIC_NAME = "http_request_duration"
+DEFAULT_REQUEST_DURATION_METRIC_NAME = "http_request_duration"
+# Misspelled name is kept for backward compatibility
+DEAFULT_REQUEST_DURATION_METRIC_NAME = DEFAULT_REQUEST_DURATION_METRIC_NAME
 
 # There is no standard status code for a request cancelled by a client, and nobody will
 # receive it, so use the one that was introduced by nginx.
@@ -43,6 +46,7 @@ def cleanup_context_factory(
     read_timeout: float = 0.5,
     close_timeout: Optional[float] = None,
     sample_rate: typedefs.MSampleRate = 1,
+    pending_queue_size: int = 2**16,
 ) -> Callable[[web.Application], AsyncIterator[None]]:
     async def cleanup_context(app: web.Application) -> AsyncIterator[None]:
         app[client_app_key] = Client(
@@ -53,6 +57,7 @@ def cleanup_context_factory(
             read_timeout=read_timeout,
             close_timeout=close_timeout,
             sample_rate=sample_rate,
+            pending_queue_size=pending_queue_size,
         )
         await app[client_app_key].connect()
         yield
@@ -64,7 +69,7 @@ def cleanup_context_factory(
 def middleware_factory(
     *,
     client_app_key: str = DEFAULT_CLIENT_APP_KEY,
-    request_duration_metric_name: str = DEAFULT_REQUEST_DURATION_METRIC_NAME,
+    request_duration_metric_name: str = DEFAULT_REQUEST_DURATION_METRIC_NAME,
     collect_not_allowed: bool = False,
     collect_not_found: bool = False,
     collect_cancelled: bool = False,

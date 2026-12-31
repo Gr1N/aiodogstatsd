@@ -15,11 +15,14 @@ from aiodogstatsd.compat import get_event_loop
 
 __all__ = (
     "DEAFULT_REQUEST_DURATION_METRIC_NAME",
+    "DEFAULT_REQUEST_DURATION_METRIC_NAME",
     "StatsDMiddleware",
 )
 
 
-DEAFULT_REQUEST_DURATION_METRIC_NAME = "http_request_duration"
+DEFAULT_REQUEST_DURATION_METRIC_NAME = "http_request_duration"
+# Misspelled name is kept for backward compatibility
+DEAFULT_REQUEST_DURATION_METRIC_NAME = DEFAULT_REQUEST_DURATION_METRIC_NAME
 
 # There is no standard status code for a request cancelled by a client, and nobody will
 # receive it, so use the one that was introduced by nginx.
@@ -40,7 +43,7 @@ class StatsDMiddleware(BaseHTTPMiddleware):
         app: ASGIApp,
         *,
         client: Client,
-        request_duration_metric_name: str = DEAFULT_REQUEST_DURATION_METRIC_NAME,
+        request_duration_metric_name: str = DEFAULT_REQUEST_DURATION_METRIC_NAME,
         collect_not_allowed: bool = False,
         collect_not_found: bool = False,
         collect_cancelled: bool = False,
