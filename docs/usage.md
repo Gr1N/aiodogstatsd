@@ -10,7 +10,8 @@
 - `constant_tags` — optional tags dictionary to apply to all metrics;
 - `read_timeout` (default: `0.5`);
 - `close_timeout`;
-- `sample_rate` (default: `1`).
+- `sample_rate` (default: `1`);
+- `pending_queue_size` — maximum number of metrics waiting to be sent, new metrics are dropped when it's reached (default: `65536`).
 
 Below you can find an example of client initialization. Keep your eyes on lines 13 and 15. You always need to not to forget to initialize connection and close it at the end:
 
@@ -42,6 +43,8 @@ async with aiodogstatsd.Client() as client:
 ```
 
 ## Sending metrics
+
+Characters which have a special meaning in the protocol are replaced with `_`: control characters and `|` everywhere, `:` in names, tag names and values of sets, `,` and `#` in tags.
 
 ### Gauge
 
@@ -83,9 +86,20 @@ Send a global distribution value, optionally setting `tags` and a `sample_rate`.
 client.distribution("uploaded.file.size", value=8819)
 ```
 
+### Set
+
+Count unique values, optionally setting `tags` and a `sample_rate`.
+
+```python
+client.set("users.uniques", value="batman")
+```
+
+!!! note
+    Sets are not supported by [statsd_exporter](https://github.com/prometheus/statsd_exporter), such metrics will be rejected.
+
 ### Timing
 
-Record a timing, optionally setting `tags` and a `sample_rate`.
+Record a timing in milliseconds, optionally setting `tags` and a `sample_rate`.
 
 ```python
 client.timing("query.time", value=0.5)
@@ -97,6 +111,14 @@ Context manager for easily timing methods, optionally settings `tags`, `sample_r
 
 ```python
 with client.timeit("query.time"):
+    ...
+```
+
+Also can be used as a decorator for functions and coroutine functions:
+
+```python
+@client.timeit("query.time")
+async def query():
     ...
 ```
 

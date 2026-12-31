@@ -35,6 +35,8 @@ app = Starlette(
 )
 ```
 
+The same middleware can be used with [`FastAPI`](https://fastapi.tiangolo.com).
+
 Optionally you can provide additional configuration to the middleware:
 
 - `request_duration_metric_name` — name of request duration metric  (default: `http_request_duration`);

@@ -2,6 +2,22 @@
 
 ## 0.17.0 (20XX-XX-XX)
 
+- **Security:** Fixed metrics injection. Special characters in names, tags and values of metrics are replaced with `_`, before that anyone who is able to send HTTP requests to a service with `AIOHTTP` or `Starlette` middleware was able to send arbitrary metrics, #37 by @r3vpwnx
+- **Breaking Change:** Dropped Python 3.7.*, 3.8.* and 3.9.* support
+- **Breaking Change:** `AIOHTTP` middleware sends a prefix of a static route (e.g. `/static`) as a `path` tag instead of a path to a file, #37
+- **Breaking Change:** `Starlette` middleware sends a full path template of a mounted route (e.g. `/api/users/{id}`) as a `path` tag instead of a requested path, #37
+- **Breaking Change:** `AIOHTTP` and `Starlette` middlewares do not send metrics for cancelled requests, before that they were sent with `500` status. Can be enabled by passing `collect_cancelled` named argument, in that case `499` status is used, #34
+- **Breaking Change:** `.timeit()` and `.timeit_task()` send fractions of milliseconds, before that values were rounded down, #36
+- Added Python 3.11.*, 3.12.*, 3.13.*, 3.14.* and 3.15.* support
+- Added `.set()`, #33 by @danrobinson88
+- Added `pending_queue_size` to `AIOHTTP` cleanup context factory
+- Added `DEFAULT_REQUEST_DURATION_METRIC_NAME`, misspelled `DEAFULT_REQUEST_DURATION_METRIC_NAME` is still available
+- Fixed `.timeit()` used as a decorator for coroutine functions, before that it always sent `0`, #36
+- Fixed `Starlette` middleware failures: `FastAPI` >= 0.137 included routers, `Host` routes and responses sent by other middlewares
+- Fixed `Starlette` middleware to follow the framework in case of several routes matching the same path
+- Fixed `.close()` of a client which is not connected
+- Fixed `sample_rate=0`, before that all metrics were sent
+
 ## 0.16.0 (2021-12-12)
 
 - Added Python 3.10.* support
