@@ -4,42 +4,51 @@ on:
   release:
     types: [created]
 
+permissions:
+  contents: read
+
 jobs:
   build-docs:
     runs-on: ubuntu-latest
 
+    permissions:
+      contents: write
+
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions/setup-python@v2
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.10"
-      - uses: Gr1N/setup-poetry@v7
+          python-version: "3.14"
+      - uses: Gr1N/setup-poetry@v10
         with:
-          poetry-version: 1.1.12
+          poetry-version: 2.5.4
       - run: make install-deps
       - run: make docs-build
-      - uses: peaceiris/actions-gh-pages@v2
-        env:
-          PERSONAL_TOKEN: ${{ secrets.PERSONAL_TOKEN }}
-          PUBLISH_BRANCH: gh-pages
-          PUBLISH_DIR: ./site
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: ./site
 
   build-package:
     runs-on: ubuntu-latest
 
+    # PyPI trusted publishing, there are no credentials to store:
+    # https://docs.pypi.org/trusted-publishers/
+    permissions:
+      contents: read
+      id-token: write
+
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions/setup-python@v2
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.10"
-      - uses: Gr1N/setup-poetry@v7
+          python-version: "3.14"
+      - uses: Gr1N/setup-poetry@v10
         with:
-          poetry-version: 1.1.12
-      - run: make install-deps
-      - run: make publish
-        env:
-          PYPI_USERNAME: ${{ secrets.PYPI_USERNAME }}
-          PYPI_PASSWORD: ${{ secrets.PYPI_PASSWORD }}
+          poetry-version: 2.5.4
+      - run: make build
+      - uses: pypa/gh-action-pypi-publish@release/v1
 
   build-notify:
     runs-on: ubuntu-latest
@@ -47,7 +56,7 @@ jobs:
     needs: [build-docs, build-package]
 
     steps:
-      - uses: appleboy/telegram-action@0.0.7
+      - uses: appleboy/telegram-action@v1.1.2
         with:
           to: ${{ secrets.TELEGRAM_CHAT_ID }}
           token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
