@@ -2,7 +2,7 @@ from http import HTTPStatus
 from typing import AsyncIterator, Awaitable, Callable, Optional, Protocol, cast
 
 from aiohttp import web
-from aiohttp.web_urldispatcher import DynamicResource, MatchInfoError
+from aiohttp.web_urldispatcher import MatchInfoError, PlainResource
 
 from aiodogstatsd import Client, typedefs
 from aiodogstatsd.compat import get_event_loop
@@ -118,11 +118,12 @@ def _proceed_collecting(
 
 
 def _derive_request_path(request: web.Request) -> str:
-    # AIOHTTP has a lot of different route resources like DynamicResource and we need to
-    # process them correctly to get a valid original request path, so if you found an
-    # issue with the request path in your metrics then you need to go here and extend
-    # deriving logic.
-    if isinstance(request.match_info.route.resource, DynamicResource):
-        return request.match_info.route.resource.canonical
+    # Path sent by a client can be used only if it's the only possible path for a matched
+    # resource. For any other resource (dynamic, static, etc.) we need to use canonical
+    # path, otherwise clients are able to produce an unlimited number of tag values.
+    resource = request.match_info.route.resource
+    if resource is None or isinstance(resource, PlainResource):
+        return request.path
 
-    return request.path
+    # Canonical path is empty for a static resource which is served from the root
+    return resource.canonical or "/"
