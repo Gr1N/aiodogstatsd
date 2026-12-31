@@ -13,6 +13,7 @@ async def statsd_client(unused_udp_port):
         host="0.0.0.0",
         port=unused_udp_port,
         constant_tags={"whoami": "batman"},
+        read_timeout=0.05,
     )
     await client.connect()
     yield client
@@ -25,6 +26,7 @@ async def statsd_client_samplerate(unused_udp_port):
         host="0.0.0.0",
         port=unused_udp_port,
         constant_tags={"whoami": "batman"},
+        read_timeout=0.05,
         sample_rate=0.3,
     )
     await client.connect()

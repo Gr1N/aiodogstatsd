@@ -48,7 +48,10 @@ async def aiohttp_server(unused_tcp_port, unused_udp_port, tmp_path):
     app = web.Application(middlewares=[aiodogstatsd.middleware_factory()])
     app.cleanup_ctx.append(
         aiodogstatsd.cleanup_context_factory(
-            host="0.0.0.0", port=unused_udp_port, constant_tags={"whoami": "batman"}
+            host="0.0.0.0",
+            port=unused_udp_port,
+            constant_tags={"whoami": "batman"},
+            read_timeout=0.05,
         )
     )
 
